@@ -1,0 +1,898 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#F9F8F4">
+  <meta name="description" content="沐川工作室 · 板块二 · 大肥鱼音色与语音条接入指南：AstrBot + NapCat、MiniMax TTS、BreezeBlue 官方 API 插件。">
+  <title>沐川 · 板块二 · 大肥鱼音色与语音条接入指南</title>
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="apple-touch-icon" href="assets/favicon.png">
+  <style>
+
+    :root{
+      color-scheme: light;
+      --paper:#F9F8F4;
+      --paper-soft:#F3F1EA;
+      --paper-deep:#EBE8DF;
+      --ink:#1A1A18;
+      --ink-soft:#3D3A34;
+      --sub:#6B675E;
+      --muted:#8A857A;
+      --line:rgba(40,36,28,.10);
+      --line-strong:rgba(40,36,28,.16);
+      --wash:#C8C2B4;
+      --mist:rgba(90,86,78,.08);
+      --accent:#2C2A26;
+      --accent-soft:#5A564C;
+      --gold:#8B6B3D;
+      --gold-soft:#A8895A;
+      --ok:#4A6B52;
+      --radius:18px;
+      --sidebar:268px;
+    }
+    *{box-sizing:border-box}
+    html{scroll-behavior:smooth;scroll-padding-top:90px}
+    body{
+      margin:0;
+      font-family:"PingFang SC","Hiragino Sans GB","Noto Serif SC","Songti SC","Microsoft YaHei",Georgia,serif;
+      background:var(--paper);
+      color:var(--ink);
+      line-height:1.78;
+      -webkit-font-smoothing:antialiased;
+    }
+    body::before{
+      content:"";
+      position:fixed;inset:0;z-index:-1;pointer-events:none;
+      background:
+        radial-gradient(ellipse 820px 420px at 88% -4%, rgba(90,86,78,.055), transparent 68%),
+        radial-gradient(ellipse 700px 380px at 0% 55%, rgba(120,112,96,.04), transparent 70%),
+        linear-gradient(180deg, var(--paper) 0%, #F6F4EE 100%);
+    }
+    a{color:inherit;text-decoration:none}
+    button{font:inherit}
+    button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--gold-soft);outline-offset:3px}
+    ::selection{background:rgba(139,107,61,.22)}
+
+    .top-progress{
+      position:fixed;z-index:100;top:0;left:0;height:2px;width:0;
+      background:linear-gradient(90deg, #2C2A26, #8B6B3D);
+    }
+
+    .shell{
+      display:grid;
+      grid-template-columns:var(--sidebar) minmax(0,1fr);
+      min-height:100vh;
+      max-width:1640px;
+      margin:auto;
+    }
+
+    .sidebar{
+      position:sticky;top:0;align-self:start;height:100vh;
+      padding:32px 18px 24px 24px;
+      border-right:1px solid var(--line);
+      background:linear-gradient(180deg, rgba(249,248,244,.96), rgba(243,241,234,.92));
+      backdrop-filter:blur(12px);
+      display:flex;flex-direction:column;overflow:auto;
+    }
+
+    .brand{
+      display:flex;gap:12px;align-items:center;
+      margin:0 6px 34px;padding:6px 4px 14px;
+      border-bottom:1px solid var(--line);
+    }
+    .brand-logo{
+      width:52px;height:52px;flex-shrink:0;
+      object-fit:contain;
+      filter:contrast(1.02);
+    }
+    .brand-text strong{
+      display:block;font-size:17px;letter-spacing:.28em;
+      font-weight:700;color:var(--ink);line-height:1.2;
+      font-family:"Songti SC","Noto Serif SC","STSong",serif;
+    }
+    .brand-text small{
+      display:block;color:var(--muted);font-size:10px;
+      letter-spacing:.18em;margin-top:6px;
+      font-family:Inter,"PingFang SC",system-ui,sans-serif;
+    }
+
+    .nav-label{
+      font-size:10px;letter-spacing:.22em;text-transform:uppercase;
+      color:var(--muted);font-weight:700;margin:0 0 12px 12px;
+      font-family:Inter,"PingFang SC",system-ui,sans-serif;
+    }
+    .nav{display:grid;gap:4px}
+    .nav a{
+      display:flex;align-items:center;gap:12px;
+      padding:11px 13px;border-radius:10px;
+      color:var(--sub);font-size:13px;
+      font-family:Inter,"PingFang SC",system-ui,sans-serif;
+      transition:background .2s,color .2s;
+    }
+    .nav a:hover,.nav a.active{
+      background:rgba(40,36,28,.05);color:var(--ink);
+    }
+    .nav a.active{box-shadow:inset 2px 0 var(--ink)}
+    .nav-num{
+      font-size:11px;font-variant-numeric:tabular-nums;
+      color:var(--muted);font-weight:600;
+      font-family:ui-monospace,Consolas,monospace;
+    }
+
+    .side-bottom{
+      margin-top:auto;padding:18px 12px 0;
+      border-top:1px solid var(--line);
+    }
+    .side-bottom p{
+      margin:0;color:var(--muted);font-size:11px;line-height:1.7;
+      font-family:Inter,"PingFang SC",system-ui,sans-serif;
+    }
+    .side-mini{
+      display:inline-flex;align-items:center;gap:7px;
+      padding:5px 9px;border-radius:7px;
+      background:rgba(74,107,82,.08);color:var(--ok);
+      font-size:10px;font-weight:700;margin-bottom:12px;
+      font-family:Inter,"PingFang SC",system-ui,sans-serif;
+    }
+    .side-mini i{
+      height:6px;width:6px;border-radius:50%;
+      background:currentColor;
+    }
+
+    main{min-width:0;padding:0 clamp(24px,5.5vw,92px) 90px}
+
+    .utility{
+      display:flex;justify-content:space-between;align-items:center;
+      padding-top:26px;gap:12px;flex-wrap:wrap;
+    }
+    .eyebrow{
+      font-size:11px;letter-spacing:.2em;text-transform:uppercase;
+      font-weight:700;color:var(--muted);
+      font-family:Inter,"PingFang SC",system-ui,sans-serif;
+    }
+    .utility .right{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    .pill{
+      display:inline-flex;align-items:center;gap:7px;white-space:nowrap;
+      padding:7px 12px;border:1px solid var(--line-strong);border-radius:999px;
+      font-size:11px;color:var(--sub);background:rgba(255,255,255,.35);
+      font-family:Inter,"PingFang SC",system-ui,sans-serif;
+    }
+    .print-btn{cursor:pointer;transition:.2s;background:transparent}
+    .print-btn:hover{border-color:var(--gold-soft);color:var(--gold)}
+
+    .hero{
+      position:relative;overflow:hidden;
+      padding:72px 0 56px;border-bottom:1px solid var(--line);
+    }
+    .hero::after{
+      content:"";
+      position:absolute;right:-40px;bottom:-10px;
+      width:min(48vw,420px);height:180px;
+      background:
+        radial-gradient(ellipse 55% 70% at 30% 100%, rgba(60,56,48,.10), transparent 70%),
+        radial-gradient(ellipse 45% 65% at 62% 100%, rgba(80,74,64,.08), transparent 68%),
+        radial-gradient(ellipse 40% 55% at 88% 100%, rgba(50,46,40,.07), transparent 65%);
+      pointer-events:none;
+    }
+    .hero::before{
+      content:"";
+      position:absolute;top:18%;right:8%;
+      width:min(28vw,220px);height:min(28vw,220px);
+      background:url("assets/logo-muchuan.png") center/contain no-repeat;
+      opacity:.07;
+      pointer-events:none;
+      filter:grayscale(1);
+    }
+
+    .kicker{
+      display:inline-flex;align-items:center;gap:9px;
+      color:var(--gold);background:rgba(139,107,61,.07);
+      border:1px solid rgba(139,107,61,.18);
+      padding:7px 13px;border-radius:8px;
+      font-size:11px;letter-spacing:.14em;font-weight:700;
+      font-family:Inter,"PingFang SC",system-ui,sans-serif;
+    }
+    .kicker:before{
+      content:"";width:5px;height:5px;border-radius:100%;
+      background:var(--gold);
+    }
+
+    h1{
+      position:relative;z-index:1;
+      font-size:clamp(34px,5.2vw,64px);line-height:1.22;
+      letter-spacing:.04em;margin:24px 0 18px;font-weight:700;
+      max-width:860px;
+      font-family:"Songti SC","Noto Serif SC","STSong","PingFang SC",serif;
+    }
+    .gradient-text{
+      color:var(--ink-soft);
+      background:none;-webkit-text-fill-color:unset;
+      font-weight:600;
+    }
+    .hero-studio{
+      display:inline-flex;align-items:center;gap:10px;
+      margin:0 0 18px;color:var(--muted);font-size:13px;
+      letter-spacing:.12em;
+      font-family:Inter,"PingFang SC",system-ui,sans-serif;
+    }
+    .hero-studio img{
+      width:28px;height:28px;object-fit:contain;opacity:.85;
+    }
+
+    .hero p{
+      position:relative;z-index:1;color:var(--sub);
+      font-size:clamp(14px,1.45vw,17px);max-width:670px;
+      margin:0 0 28px;line-height:1.9;
+    }
+    .meta{display:flex;flex-wrap:wrap;gap:8px}
+    .meta span{
+      font-size:11px;border:1px solid var(--line-strong);border-radius:7px;
+      padding:6px 11px;color:var(--sub);background:rgba(255,255,255,.4);
+      font-family:Inter,"PingFang SC",system-ui,sans-serif;letter-spacing:.04em;
+    }
+
+    .overview{
+      display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+      gap:12px;margin:30px 0 0;
+    }
+    .overview a{
+      border:1px solid var(--line);
+      background:linear-gradient(160deg, rgba(255,255,255,.55), rgba(243,241,234,.7));
+      border-radius:14px;padding:18px 15px;min-height:118px;
+      transition:transform .2s,border-color .2s,box-shadow .2s;
+    }
+    .overview a:hover{
+      transform:translateY(-2px);
+      border-color:rgba(139,107,61,.35);
+      box-shadow:0 10px 28px rgba(40,36,28,.06);
+    }
+    .overview small{
+      display:block;color:var(--muted);font-weight:700;font-size:11px;
+      font-family:Inter,"PingFang SC",system-ui,sans-serif;letter-spacing:.06em;
+    }
+    .overview strong{
+      display:block;font-size:14px;line-height:1.55;margin-top:14px;color:var(--ink);
+    }
+    .overview .arrow{float:right;color:var(--gold);font-size:14px}
+
+    .portal-grid{
+      display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+      gap:18px;margin:36px 0 0;position:relative;z-index:1;
+    }
+    .portal-card{
+      display:block;
+      border:1px solid var(--line);
+      background:linear-gradient(160deg, rgba(255,255,255,.62), rgba(243,241,234,.78));
+      border-radius:18px;padding:28px 26px 24px;min-height:220px;
+      transition:transform .2s,border-color .2s,box-shadow .2s;
+      position:relative;overflow:hidden;
+    }
+    .portal-card:hover{
+      transform:translateY(-3px);
+      border-color:rgba(139,107,61,.38);
+      box-shadow:0 14px 36px rgba(40,36,28,.07);
+    }
+    .portal-card .portal-num{
+      font-size:11px;letter-spacing:.16em;font-weight:700;color:var(--gold);
+      font-family:Inter,"PingFang SC",system-ui,sans-serif;
+    }
+    .portal-card h2{
+      font-size:clamp(22px,2.6vw,28px);margin:14px 0 12px;line-height:1.35;
+    }
+    .portal-card p{
+      margin:0 0 18px;color:var(--sub);font-size:14px;line-height:1.85;max-width:420px;
+    }
+    .portal-card .portal-tags{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:18px}
+    .portal-card .portal-tags span{
+      font-size:10px;border:1px solid var(--line-strong);border-radius:6px;
+      padding:4px 9px;color:var(--sub);background:rgba(255,255,255,.45);
+      font-family:Inter,"PingFang SC",system-ui,sans-serif;letter-spacing:.04em;
+    }
+    .portal-cta{
+      display:inline-flex;align-items:center;gap:8px;
+      font-size:12px;font-weight:700;color:var(--gold);
+      letter-spacing:.08em;
+      font-family:Inter,"PingFang SC",system-ui,sans-serif;
+    }
+
+    .landing-note{
+      margin-top:36px;padding:18px 20px;border:1px dashed rgba(40,36,28,.18);
+      border-radius:12px;background:rgba(255,255,255,.35);
+      color:var(--sub);font-size:13px;line-height:1.85;max-width:720px;
+    }
+
+    section.chapter{padding-top:80px;scroll-margin-top:32px}
+    .section-head{margin:0 0 30px}
+    .section-overline{
+      display:flex;align-items:center;gap:12px;
+      font-size:11px;letter-spacing:.16em;color:var(--gold);
+      font-weight:700;
+      font-family:Inter,"PingFang SC",system-ui,sans-serif;
+    }
+    .section-overline:after{
+      content:"";display:block;height:1px;flex:1;max-width:110px;
+      background:linear-gradient(90deg, rgba(139,107,61,.45), transparent);
+    }
+    h2{
+      font-size:clamp(24px,3.1vw,36px);line-height:1.36;
+      letter-spacing:.02em;margin:12px 0 12px;font-weight:700;
+      font-family:"Songti SC","Noto Serif SC","STSong","PingFang SC",serif;
+    }
+    .section-desc{font-size:14px;color:var(--sub);max-width:720px;margin:0;line-height:1.9}
+    h3{font-size:18px;margin:0 0 14px;letter-spacing:.01em;color:var(--ink)}
+    p{margin:0 0 14px}
+    strong{color:var(--ink)}
+
+    .notice{
+      position:relative;
+      border:1px solid rgba(139,107,61,.22);
+      border-radius:14px;
+      background:linear-gradient(120deg, rgba(139,107,61,.07), rgba(249,248,244,.6));
+      padding:20px 22px;margin:24px 0;color:var(--gold);
+    }
+    .notice b{display:block;font-size:13px;letter-spacing:.06em;margin-bottom:5px}
+    .notice p{margin:0;font-size:13px;color:#7A6A4E;line-height:1.85}
+
+    .step{
+      display:grid;grid-template-columns:48px minmax(0,1fr);
+      gap:16px;margin:26px 0 0;
+    }
+    .step-marker{
+      width:40px;height:40px;display:grid;place-items:center;
+      border:1px solid var(--line-strong);border-radius:12px;
+      background:rgba(40,36,28,.04);color:var(--ink-soft);
+      font-size:13px;font-weight:700;
+      font-family:ui-monospace,Consolas,monospace;
+    }
+    .step-content{min-width:0;padding-top:4px;color:var(--sub);font-size:14px}
+    .step-content h3{color:var(--ink)}
+
+    .prompt{
+      background:#F4F2EB;border:1px solid var(--line-strong);
+      border-radius:12px;margin:16px 0 14px;overflow:hidden;
+    }
+    .prompt-head{
+      display:flex;align-items:center;justify-content:space-between;gap:10px;
+      background:rgba(40,36,28,.035);padding:10px 15px;
+      border-bottom:1px solid var(--line);
+    }
+    .prompt-head span{
+      font-size:11px;letter-spacing:.12em;font-weight:700;color:var(--muted);
+      font-family:Inter,"PingFang SC",system-ui,sans-serif;
+    }
+    .copy{
+      border:1px solid var(--line-strong);border-radius:8px;
+      padding:4px 11px;background:rgba(255,255,255,.5);
+      color:var(--ink-soft);font-size:11px;cursor:pointer;transition:.2s;
+      font-family:Inter,"PingFang SC",system-ui,sans-serif;
+    }
+    .copy:hover{background:rgba(139,107,61,.1);border-color:rgba(139,107,61,.35)}
+    .copy.copied{color:var(--ok);border-color:rgba(74,107,82,.4)}
+    .prompt pre{
+      white-space:pre-wrap;overflow-wrap:anywhere;
+      font:500 13px/1.9 "SFMono-Regular",Consolas,"Microsoft YaHei",monospace;
+      color:var(--ink-soft);margin:0;padding:16px 17px;
+    }
+
+    .path{
+      display:inline-flex;align-items:center;max-width:100%;flex-wrap:wrap;gap:6px;
+      padding:10px 14px;background:rgba(40,36,28,.04);
+      border:1px solid var(--line);border-radius:10px;
+      color:var(--ink-soft);font-weight:600;font-size:13px;margin:8px 0 14px;
+    }
+    .path span{color:var(--muted)}
+
+    .callout{
+      padding:16px 18px;margin:18px 0;
+      border-left:2px solid var(--gold);
+      background:rgba(139,107,61,.05);
+      border-radius:0 11px 11px 0;color:#6A6458;font-size:13px;
+    }
+    .callout strong{color:var(--gold)}
+
+    .bullet{padding-left:21px;margin:10px 0 0}
+    .bullet li{padding-left:4px;margin:7px 0}
+    .bullet li::marker{color:var(--gold)}
+
+    .feature-grid{
+      display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+      gap:12px;margin:18px 0;
+    }
+    .feature{
+      background:rgba(255,255,255,.45);border:1px solid var(--line);
+      border-radius:13px;padding:18px 18px 16px;
+    }
+    .feature .ico{
+      display:grid;place-items:center;font-size:14px;border-radius:9px;
+      width:30px;height:30px;background:rgba(40,36,28,.05);
+      color:var(--ink-soft);margin-bottom:11px;
+    }
+    .feature h4{font-size:14px;margin:0 0 6px}
+    .feature p{font-size:12px;color:var(--sub);margin:0;line-height:1.8}
+
+    .ext-link{
+      color:var(--gold);border-bottom:1px solid rgba(139,107,61,.35);
+      word-break:break-all;
+    }
+    .ext-link:hover{border-bottom-color:var(--gold)}
+
+    .checklist{display:grid;gap:9px;margin-top:24px}
+    .check{
+      display:flex;gap:12px;align-items:flex-start;
+      background:rgba(255,255,255,.4);border:1px solid var(--line);
+      padding:14px 16px;border-radius:11px;cursor:pointer;transition:.2s;
+    }
+    .check:hover{border-color:rgba(139,107,61,.35)}
+    .check input{
+      accent-color:var(--gold);appearance:none;position:relative;flex-shrink:0;
+      width:18px;height:18px;border:1px solid #A39E92;border-radius:5px;
+      background:#FFFEFA;margin:3px 0 0;cursor:pointer;
+    }
+    .check input:checked{background:var(--ink);border-color:var(--ink)}
+    .check input:checked::after{
+      content:"";position:absolute;width:9px;height:5px;
+      border-left:2px solid #F9F8F4;border-bottom:2px solid #F9F8F4;
+      transform:rotate(-45deg);top:4px;left:4px;
+    }
+    .check span{font-size:13px;color:var(--ink-soft)}
+    .check:has(input:checked) span{color:var(--muted);text-decoration:line-through}
+
+    .check-meta{
+      display:flex;align-items:center;justify-content:space-between;gap:15px;
+      font-size:12px;color:var(--sub);margin-top:15px;
+      font-family:Inter,"PingFang SC",system-ui,sans-serif;
+    }
+    .track{
+      height:6px;flex:1;border-radius:999px;background:var(--paper-deep);
+      overflow:hidden;max-width:320px;
+    }
+    .track-fill{
+      height:100%;width:0;
+      background:linear-gradient(90deg, #2C2A26, #8B6B3D);
+      border-radius:999px;transition:width .2s;
+    }
+
+    .recap{
+      display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+      gap:12px;margin-top:24px;
+    }
+    .recap div{
+      padding:18px;background:rgba(255,255,255,.4);
+      border:1px solid var(--line);border-radius:12px;
+    }
+    .recap b{font-size:13px}
+    .recap p{font-size:12px;color:var(--sub);margin:7px 0 0}
+
+    .final-banner{
+      background:linear-gradient(120deg, rgba(40,36,28,.05), rgba(139,107,61,.07));
+      border:1px solid var(--line-strong);border-radius:18px;
+      padding:28px;margin-top:26px;
+      position:relative;overflow:hidden;
+    }
+    .final-banner::after{
+      content:"";
+      position:absolute;right:12px;bottom:-8px;
+      width:120px;height:100px;
+      background:url("assets/logo-muchuan.png") center/contain no-repeat;
+      opacity:.08;pointer-events:none;
+    }
+    .final-banner strong{
+      display:block;font-size:clamp(16px,2.4vw,21px);
+      letter-spacing:.02em;position:relative;z-index:1;
+      font-family:"Songti SC","Noto Serif SC","STSong",serif;
+    }
+    .final-banner p{color:var(--sub);margin:11px 0 0;font-size:13px;position:relative;z-index:1}
+
+    footer{
+      border-top:1px solid var(--line);margin-top:80px;padding-top:24px;
+      display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap;
+      color:var(--muted);font-size:11px;
+      font-family:Inter,"PingFang SC",system-ui,sans-serif;
+    }
+    .footer-brand{
+      display:inline-flex;align-items:center;gap:8px;
+    }
+    .footer-brand img{width:22px;height:22px;object-fit:contain;opacity:.75}
+
+    .note{
+      font-size:12px;color:var(--sub);padding:16px 17px;
+      border:1px dashed rgba(40,36,28,.18);border-radius:11px;
+      background:rgba(255,255,255,.3);margin-top:26px;
+    }
+
+    .float-top{
+      position:fixed;bottom:24px;right:26px;width:40px;height:40px;
+      border:1px solid var(--line-strong);border-radius:12px;
+      background:rgba(249,248,244,.92);color:var(--ink);
+      cursor:pointer;backdrop-filter:blur(10px);font-size:17px;
+      opacity:0;transform:translateY(8px);pointer-events:none;
+      transition:opacity .25s,transform .25s;z-index:20;
+    }
+    .float-top.visible{opacity:1;transform:translateY(0);pointer-events:auto}
+    .float-top:hover{border-color:var(--gold-soft);color:var(--gold)}
+
+    .mobile-brand{display:none}
+
+    @media(max-width:1100px){
+      :root{--sidebar:220px}
+      .sidebar{padding:26px 12px}
+      .brand-logo{width:44px;height:44px}
+      .overview{grid-template-columns:repeat(2,minmax(0,1fr))}
+      .portal-grid{grid-template-columns:1fr}
+      .hero{padding-top:56px}
+    }
+    @media(max-width:760px){
+      .shell{display:block}
+      .sidebar{display:none}
+      main{padding:0 20px 60px}
+      .mobile-brand{
+        display:flex;align-items:center;gap:10px;
+        font-size:14px;font-weight:700;padding:18px 0 0;
+        letter-spacing:.2em;
+        font-family:"Songti SC","Noto Serif SC",serif;
+      }
+      .mobile-brand img{width:32px;height:32px;object-fit:contain}
+      .utility{padding-top:18px}
+      .hero{padding:42px 0 42px}
+      .hero::before{opacity:.05;right:0;top:10%}
+      .overview{gap:10px}
+      .overview a{padding:14px;min-height:100px}
+      .overview strong{font-size:12px;margin-top:12px}
+      section.chapter{padding-top:58px}
+      .step{grid-template-columns:36px minmax(0,1fr);gap:10px}
+      .step-marker{width:32px;height:32px;border-radius:9px;font-size:11px}
+      .feature-grid,.recap{grid-template-columns:1fr}
+      .prompt pre{font-size:12px}
+      .meta span{font-size:10px}
+      .float-top{bottom:14px;right:14px}
+      .portal-card{min-height:0;padding:22px 20px}
+    }
+
+    @media print{
+      :root{color-scheme:light;--ink:#1A1A18;--sub:#4A463E;--muted:#6B675E;--line:#E0DCD2}
+      body{background:white;color:#1A1A18;font-size:11pt}
+      body::before,.sidebar,.top-progress,.float-top,.print-btn,.hero::before,.hero::after,.final-banner::after{display:none!important}
+      .shell{display:block}
+      main{padding:0 6mm}
+      .utility{padding-top:0}
+      .hero{padding:22px 0}
+      .hero h1,.gradient-text{color:#1A1A18;-webkit-text-fill-color:#1A1A18}
+      .kicker,.pill,.meta span,.overview a,.feature,.recap div,.check,.final-banner,.notice,.prompt,.callout,.note,.portal-card{
+        background:white!important;box-shadow:none;border-color:#D9D4C8;
+      }
+      .overview a,.feature,.recap div,.check,.portal-card{break-inside:avoid}
+      .step,.prompt{break-inside:avoid}
+      section.chapter{padding-top:26px}
+      h2,h3{break-after:avoid}
+      .prompt pre{color:#2C2A26;white-space:pre-wrap}
+      .prompt-head{background:#F4F2EB}
+      .path{color:#2C2A26;background:#F4F2EB}
+      .notice,.notice p{color:#6E5428}
+      .check span{color:#2C2A26}
+      footer{margin-top:36px}
+      .copy{display:none}
+    }
+    @media(prefers-reduced-motion:reduce){
+      *,*:before,*:after{scroll-behavior:auto!important;transition:none!important}
+    }
+
+  </style>
+</head>
+<body>
+<div class="top-progress" id="topProgress" aria-hidden="true"></div>
+<div class="shell">
+  <aside class="sidebar" aria-label="目录导航">
+    <div class="brand">
+      <img class="brand-logo" src="assets/logo-muchuan.png" alt="沐川" width="52" height="52">
+      <div class="brand-text">
+        <strong>沐川</strong>
+        <small>STUDIO · Voice</small>
+      </div>
+    </div>
+    <p class="nav-label">CONTENTS · 教程目录</p>
+    <nav class="nav" id="sidebarNav">
+      <a class="active" href="#overview"><span class="nav-num">00</span> 教程概览</a>
+      <a href="#qq"><span class="nav-num">01</span> QQ 接入</a>
+      <a href="#minimax"><span class="nav-num">02</span> MiniMax TTS</a>
+      <a href="#breezeblue"><span class="nav-num">03</span> BreezeBlue 插件</a>
+      <a href="#checklist"><span class="nav-num">04</span> 验收清单</a>
+      <a href="#summary"><span class="nav-num">05</span> 总结与建议</a>
+    </nav>
+    <div class="side-bottom">
+      <nav class="nav" style="margin-bottom:14px" aria-label="工作室导航">
+        <a href="index.html"><span class="nav-num">⌂</span> 返回工作室主页</a>
+        <a href="harness.html"><span class="nav-num">◇</span> 另一板块：Harness</a>
+      </nav>
+      <span class="side-mini"><i></i> OFFLINE READY</span>
+      <p>沐川工作室出品<br>可阅读 · 可复制 · 可打印</p>
+    </div>
+  </aside>
+  <main>
+    <div class="mobile-brand">
+      <img src="assets/logo-muchuan.png" alt="" width="32" height="32">
+      沐川
+    </div>
+    <div class="utility">
+      <span class="eyebrow">沐川工作室 / 2026</span>
+      <div class="right">
+        <a class="pill" href="index.html">⌂ 工作室主页</a>
+        <a class="pill" href="harness.html">另一板块：Harness</a>
+        <button class="pill print-btn" type="button" onclick="window.print()" aria-label="打印或另存为 PDF">⎙ &nbsp; 打印教程</button>
+      </div>
+    </div>
+    <header class="hero" id="overview">
+      <span class="kicker">VOICE · TTS SETUP GUIDE</span>
+      <div class="hero-studio">
+        <img src="assets/logo-muchuan.png" alt="">
+        沐川工作室 · 板块二 · 大肥鱼
+      </div>
+      <h1>大肥鱼 · 音色<br><span class="gradient-text">与语音条接入指南</span></h1>
+      <p>给已接入 QQ 的大肥鱼配置多种 TTS 音色，并让她按概率回复语音条。本教程覆盖 AstrBot 内置的 MiniMax，以及需要安装插件的 BreezeBlue（官方 API）。</p>
+      <div class="meta"><span>ASTRBOT</span><span>NAPCAT</span><span>MINIMAX</span><span>BREEZEBLUE</span></div>
+      <div class="overview" aria-label="快速导航">
+        <a href="#qq"><small>01 / QQ ACCESS <span class="arrow">↗</span></small><strong>部署 AstrBot + NapCat</strong></a>
+        <a href="#minimax"><small>02 / BUILT-IN <span class="arrow">↗</span></small><strong>配置 MiniMax TTS</strong></a>
+        <a href="#breezeblue"><small>03 / PLUGIN <span class="arrow">↗</span></small><strong>安装 BreezeBlue 插件</strong></a>
+        <a href="#checklist"><small>04 / VERIFY <span class="arrow">↗</span></small><strong>开启语音回复与验收</strong></a>
+      </div>
+    </header>
+
+    <section class="chapter" id="qq">
+      <div class="section-head">
+        <span class="section-overline">MODULE 01 · QQ ACCESS</span>
+        <h2>先用 AstrBot + NapCat 把大肥鱼接到 QQ</h2>
+        <p class="section-desc">若实例已经能在 QQ 正常文字聊天，可跳过本步，直接去配置 TTS。</p>
+      </div>
+      <div class="step">
+        <div class="step-marker">01</div>
+        <div class="step-content">
+          <h3>按视频在自己的实例中部署</h3>
+          <p>推荐参考视频教程（Bilibili）：</p>
+          <p><a class="ext-link" href="https://www.bilibili.com/video/BV1pMJv6WEmr/" target="_blank" rel="noopener noreferrer">https://www.bilibili.com/video/BV1pMJv6WEmr/</a></p>
+          <ul class="bullet">
+            <li>按视频完成 <strong>AstrBot</strong> + <strong>NapCat</strong> 部署（名称请确认为 AstrBot）。</li>
+            <li>部署完成后，打开实例的 <strong>WebUI</strong>。</li>
+            <li>确认大肥鱼已能在 QQ 中正常文字回复，再进入音色配置。</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="chapter" id="minimax">
+      <div class="section-head">
+        <span class="section-overline">MODULE 02 · MINIMAX（内置 · 国内友好）</span>
+        <h2>用 AstrBot 内置的 MiniMax TTS</h2>
+        <p class="section-desc">AstrBot 已内置 MiniMaxTTS（API）。注册后通常有一段时间免费额度，适合先跑通语音回复。</p>
+      </div>
+
+      <div class="step">
+        <div class="step-marker">01</div>
+        <div class="step-content">
+          <h3>在 WebUI 新增 MiniMax TTS</h3>
+          <div class="path">WebUI <span>→</span> 模型提供商 <span>→</span> 文字转语音 <span>→</span> 新增 <span>→</span> 选择 MiniMaxTTS（API）</div>
+          <p>弹出模型提供商列表后，直接选择国内可用的 <strong>MiniMaxTTS（API）</strong>。</p>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-marker">02</div>
+        <div class="step-content">
+          <h3>去 MiniMax 获取 Key 与 Voice ID</h3>
+          <p>官网：<a class="ext-link" href="https://www.minimax.cn/" target="_blank" rel="noopener noreferrer">https://www.minimax.cn/</a></p>
+          <div class="path">模型 <span>→</span> 语音模型 <span>→</span> MiniMax Speech 2.8 <span>→</span> 立即体验语音</div>
+          <ul class="bullet">
+            <li>新手注册、老手登录；多数账号会赠送一段时间额度。</li>
+            <li>进入<strong>音色库</strong>，选中喜欢的音色 → 右侧三点 → <strong>复制 voice ID</strong>。</li>
+            <li>到 API 开放平台创建并复制 API KEY：<a class="ext-link" href="https://platform.minimax.cn/console/home" target="_blank" rel="noopener noreferrer">https://platform.minimax.cn/console/home</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-marker">03</div>
+        <div class="step-content">
+          <h3>填回 AstrBot 并测试</h3>
+          <ul class="bullet">
+            <li>关掉「启用混合音色」。</li>
+            <li>把 voice ID 填到「单一音色」。</li>
+            <li>把 API KEY 填到对应栏。</li>
+            <li>点击<strong>启用 → 保存 → 测试</strong>；测试通过即表示接入成功。</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-marker">04</div>
+        <div class="step-content">
+          <h3>打开语音回复并绑定模型</h3>
+          <div class="path">配置文件 <span>→</span> 往下找到「语音回复」</div>
+          <ul class="bullet">
+            <li>打开语音回复。</li>
+            <li>「文本转语音」模型选择刚建好的 MiniMax。</li>
+            <li>按喜好设置 <strong>TTS 触发概率</strong>（多大概率触发一次语音回复）。</li>
+            <li>点击右下角<strong>保存配置</strong>。</li>
+          </ul>
+          <div class="callout"><strong>关于定制音色：</strong>可在 MiniMax 做声音克隆，但通常需要 VIP。若想免费定制音色，可看下一章 BreezeBlue（访问该站可能需要科学上网）。</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="chapter" id="breezeblue">
+      <div class="section-head">
+        <span class="section-overline">MODULE 03 · BREEZEBLUE（插件 · 可免费克隆）</span>
+        <h2>用 BreezeBlue + 专用插件（官方 API）</h2>
+        <p class="section-desc">AstrBot 没有内置 BreezeBlue 接口，需要安装插件后，再在「文字转语音」里新增对应提供商。</p>
+      </div>
+
+      <div class="step">
+        <div class="step-marker">01</div>
+        <div class="step-content">
+          <h3>注册并领取免费额度</h3>
+          <p>打开 <a class="ext-link" href="https://breezeblue.ai/zh/app/home" target="_blank" rel="noopener noreferrer">https://breezeblue.ai/zh/app/home</a>，注册 / 登录并领取免费额度。</p>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-marker">02</div>
+        <div class="step-content">
+          <h3>复制 voice ID 与 API KEY</h3>
+          <ul class="bullet">
+            <li>音色库：找到喜欢的音色 → 复制 voice ID。</li>
+            <li>定制音色：使用声音克隆（自己录音或上传音频）→ 复制克隆后的 voice ID。</li>
+            <li>API KEY：在同一站点获取即可。</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-marker">03</div>
+        <div class="step-content">
+          <h3>下载 BreezeBlue TTS 插件 zip</h3>
+          <p>从 GitHub 下载最新 main 包（推荐直接用下面链接）：</p>
+          <div class="prompt">
+            <div class="prompt-head">
+              <span>PLUGIN · ZIP 下载链接</span>
+              <button class="copy" type="button" data-copy="bbzip">复制链接</button>
+            </div>
+            <pre id="bbzip">https://github.com/FAITHSHUNAA/astrbot_plugin_breezeblue_tts/archive/refs/heads/main.zip</pre>
+          </div>
+          <p>也可直接打开：<a class="ext-link" href="https://github.com/FAITHSHUNAA/astrbot_plugin_breezeblue_tts/archive/refs/heads/main.zip" target="_blank" rel="noopener noreferrer">main.zip</a></p>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-marker">04</div>
+        <div class="step-content">
+          <h3>在 AstrBot 中安装插件</h3>
+          <div class="path">插件 <span>→</span> 右下角加号 <span>→</span> 选择文件 <span>→</span> 选刚下载的 zip</div>
+          <p>等待安装完成后再继续。</p>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-marker">05</div>
+        <div class="step-content">
+          <h3>新增 BreezeBlue TTS（官方 API）</h3>
+          <div class="path">模型提供商 <span>→</span> 文字转语音 <span>→</span> 新增 <span>→</span> BreezeBlue TTS（官方 API）</div>
+          <ul class="bullet">
+            <li>最新版显示名应为 <strong>BreezeBlue TTS（官方 API）</strong>，不含「唱歌标签」。</li>
+            <li>填入 API KEY 与 voice ID → 保存 → 测试。</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-marker">06</div>
+        <div class="step-content">
+          <h3>把语音回复切到 BreezeBlue</h3>
+          <div class="path">配置文件 <span>→</span> 语音回复 <span>→</span> 文本转语音模型选 BreezeBlue</div>
+          <p>其余设置（触发概率、保存配置）与 MiniMax 章节相同。</p>
+          <div class="notice">
+            <b>⚑ 显示名提示</b>
+            <p>若插件列表仍显示「BreezeBlue TTS（官方 API / 唱歌标签）」，说明装的是旧包。请重新下载 main.zip 覆盖安装。默认按正常语速说话；需要「像在唱」时，再临时开启唱歌相关选项或手动加标签。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="chapter" id="checklist">
+      <div class="section-head">
+        <span class="section-overline">MODULE 04 · VERIFICATION</span>
+        <h2>配置完成检查清单</h2>
+        <p class="section-desc">逐项确认。勾选状态只保存在当前打开的页面中，刷新后可能重置。</p>
+      </div>
+      <div class="checklist" id="checklistItems">
+        <label class="check"><input type="checkbox"><span>AstrBot WebUI 能打开，QQ 已能文字回复。</span></label>
+        <label class="check"><input type="checkbox"><span>MiniMax 或 BreezeBlue 至少有一个 TTS 测试通过。</span></label>
+        <label class="check"><input type="checkbox"><span>配置文件已开启语音回复，并选中对应 TTS 模型。</span></label>
+        <label class="check"><input type="checkbox"><span>TTS 触发概率已按喜好设置。</span></label>
+        <label class="check"><input type="checkbox"><span>用另一账号私聊大肥鱼，能收到语音条（或按概率触发）。</span></label>
+        <label class="check"><input type="checkbox"><span>若用 BreezeBlue：插件列表显示名为「BreezeBlue TTS（官方 API）」。</span></label>
+      </div>
+      <div class="check-meta">
+        <span id="checkCount" aria-live="polite">已完成 0 / 6 项</span>
+        <div class="track" aria-label="检查清单完成进度"><div class="track-fill" id="checkFill"></div></div>
+      </div>
+    </section>
+
+    <section class="chapter" id="summary">
+      <div class="section-head">
+        <span class="section-overline">MODULE 05 · WRAP UP</span>
+        <h2>先测通，再细调音色</h2>
+        <p class="section-desc">推荐按「QQ 接入 → 选音色源 →（仅 BreezeBlue 需）装插件 → 开语音回复并实测」的顺序推进。</p>
+      </div>
+      <div class="recap">
+        <div><b>01 / 部署 QQ</b><p>AstrBot + NapCat 跑通，WebUI 可开，QQ 能文字回复。</p></div>
+        <div><b>02 / 选音色源</b><p>国内优先 MiniMax 内置；要免费克隆可走 BreezeBlue。</p></div>
+        <div><b>03 / 装插件</b><p>仅 BreezeBlue 需要；用最新 main.zip，显示名不含「唱歌标签」。</p></div>
+        <div><b>04 / 开语音回复</b><p>绑定 TTS 模型、设触发概率，再用另一账号实测语音条。</p></div>
+      </div>
+      <div class="final-banner">
+        <strong>音色好不好听，先测通再细调；Key 与 voice ID 别写进公开群。</strong>
+        <p>先跑通测试 → 再挑音色与概率 → 插件优先用最新包 · 沐川工作室</p>
+      </div>
+    </section>
+
+    <footer>
+      <span class="footer-brand">
+        <img src="assets/logo-muchuan.png" alt="">
+        沐川工作室 · 板块二 · 大肥鱼音色与语音条
+      </span>
+      <span>教学用途 · 可离线阅读 · 可打印</span>
+    </footer>
+  </main>
+</div>
+<button id="backTop" class="float-top" type="button" aria-label="返回顶部" title="返回顶部">↑</button>
+<script>
+  (function(){
+    'use strict';
+    var progress = document.getElementById('topProgress');
+    var topButton = document.getElementById('backTop');
+    var links = Array.prototype.slice.call(document.querySelectorAll('#sidebarNav a'));
+    var sections = Array.prototype.slice.call(document.querySelectorAll('header[id], section[id]'));
+    var boxes = Array.prototype.slice.call(document.querySelectorAll('#checklistItems input[type="checkbox"]'));
+    var fill = document.getElementById('checkFill');
+    var count = document.getElementById('checkCount');
+    function update(){
+      var max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      var y = window.scrollY || document.documentElement.scrollTop;
+      progress.style.width = Math.min(100,Math.round(y / max * 100)) + '%';
+      topButton.classList.toggle('visible', y > 550);
+      var current = sections[0] ? sections[0].id : '';
+      sections.forEach(function(sec){if(sec.getBoundingClientRect().top <= 170){current=sec.id;}});
+      links.forEach(function(link){
+        var href = link.getAttribute('href') || '';
+        if(href.charAt(0) === '#'){
+          link.classList.toggle('active', href === '#' + current);
+        }
+      });
+    }
+    function updateChecks(){
+      var checked = boxes.filter(function(el){return el.checked;}).length;
+      count.textContent = '已完成 ' + checked + ' / ' + boxes.length + ' 项';
+      fill.style.width = Math.round(100 * checked / boxes.length) + '%';
+    }
+    function fallbackCopy(text){
+      var ta = document.createElement('textarea');ta.value=text;ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.left='-9999px';document.body.appendChild(ta);ta.select();
+      var ok=false;try{ok=document.execCommand('copy');}catch(e){}document.body.removeChild(ta);return ok;
+    }
+    document.querySelectorAll('button[data-copy]').forEach(function(btn){
+      btn.addEventListener('click',function(){
+        var target = document.getElementById(btn.getAttribute('data-copy'));
+        if(!target)return;
+        var str=target.textContent.trim();
+        var label = btn.textContent.indexOf('链接') >= 0 ? '复制链接' : '复制提示词';
+        var copied = function(ok){btn.textContent=ok?'✓ 已复制':'复制失败，请手动复制';btn.classList.toggle('copied',ok);setTimeout(function(){btn.textContent=label;btn.classList.remove('copied');},1800);};
+        if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(str).then(function(){copied(true);}).catch(function(){copied(fallbackCopy(str));});}
+        else copied(fallbackCopy(str));
+      });
+    });
+    boxes.forEach(function(box){box.addEventListener('change',updateChecks);});
+    topButton.addEventListener('click',function(){window.scrollTo({top:0,behavior:'smooth'});});
+    window.addEventListener('scroll',update,{passive:true});window.addEventListener('resize',update);
+    update();updateChecks();
+  })();
+</script>
+</body>
+</html>

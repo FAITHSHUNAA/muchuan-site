@@ -1,0 +1,737 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#F9F8F4">
+  <meta name="description" content="沐川工作室 · 板块一 · DeepSeek Harness 进阶配置指南：DSH 数据目录迁移、dsh-pet 桌宠、启动动画与工作界面动态背景。">
+  <title>沐川 · 板块一 · DeepSeek Harness 进阶配置指南</title>
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="apple-touch-icon" href="assets/favicon.png">
+  <style>
+    :root{
+      color-scheme: light;
+      --paper:#F9F8F4;
+      --paper-soft:#F3F1EA;
+      --paper-deep:#EBE8DF;
+      --ink:#1A1A18;
+      --ink-soft:#3D3A34;
+      --sub:#6B675E;
+      --muted:#8A857A;
+      --line:rgba(40,36,28,.10);
+      --line-strong:rgba(40,36,28,.16);
+      --wash:#C8C2B4;
+      --mist:rgba(90,86,78,.08);
+      --accent:#2C2A26;
+      --accent-soft:#5A564C;
+      --gold:#8B6B3D;
+      --gold-soft:#A8895A;
+      --ok:#4A6B52;
+      --radius:18px;
+      --sidebar:268px;
+    }
+    *{box-sizing:border-box}
+    html{scroll-behavior:smooth;scroll-padding-top:90px}
+    body{
+      margin:0;
+      font-family:"PingFang SC","Hiragino Sans GB","Noto Serif SC","Songti SC","Microsoft YaHei",Georgia,serif;
+      background:var(--paper);
+      color:var(--ink);
+      line-height:1.78;
+      -webkit-font-smoothing:antialiased;
+    }
+    /* subtle paper grain + distant mist wash */
+    body::before{
+      content:"";
+      position:fixed;inset:0;z-index:-1;pointer-events:none;
+      background:
+        radial-gradient(ellipse 820px 420px at 88% -4%, rgba(90,86,78,.055), transparent 68%),
+        radial-gradient(ellipse 700px 380px at 0% 55%, rgba(120,112,96,.04), transparent 70%),
+        linear-gradient(180deg, var(--paper) 0%, #F6F4EE 100%);
+    }
+    a{color:inherit;text-decoration:none}
+    button{font:inherit}
+    button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--gold-soft);outline-offset:3px}
+    ::selection{background:rgba(139,107,61,.22)}
+
+    .top-progress{
+      position:fixed;z-index:100;top:0;left:0;height:2px;width:0;
+      background:linear-gradient(90deg, #2C2A26, #8B6B3D);
+    }
+
+    .shell{
+      display:grid;
+      grid-template-columns:var(--sidebar) minmax(0,1fr);
+      min-height:100vh;
+      max-width:1640px;
+      margin:auto;
+    }
+
+    .sidebar{
+      position:sticky;top:0;align-self:start;height:100vh;
+      padding:32px 18px 24px 24px;
+      border-right:1px solid var(--line);
+      background:linear-gradient(180deg, rgba(249,248,244,.96), rgba(243,241,234,.92));
+      backdrop-filter:blur(12px);
+      display:flex;flex-direction:column;overflow:auto;
+    }
+
+    .brand{
+      display:flex;gap:12px;align-items:center;
+      margin:0 6px 34px;padding:6px 4px 14px;
+      border-bottom:1px solid var(--line);
+    }
+    .brand-logo{
+      width:52px;height:52px;flex-shrink:0;
+      object-fit:contain;
+      /* logo sits on same paper as sidebar — no card, no shadow box */
+      filter:contrast(1.02);
+    }
+    .brand-text strong{
+      display:block;font-size:17px;letter-spacing:.28em;
+      font-weight:700;color:var(--ink);line-height:1.2;
+      font-family:"Songti SC","Noto Serif SC","STSong",serif;
+    }
+    .brand-text small{
+      display:block;color:var(--muted);font-size:10px;
+      letter-spacing:.18em;margin-top:6px;
+      font-family:Inter,"PingFang SC",system-ui,sans-serif;
+    }
+
+    .nav-label{
+      font-size:10px;letter-spacing:.22em;text-transform:uppercase;
+      color:var(--muted);font-weight:700;margin:0 0 12px 12px;
+      font-family:Inter,"PingFang SC",system-ui,sans-serif;
+    }
+    .nav{display:grid;gap:4px}
+    .nav a{
+      display:flex;align-items:center;gap:12px;
+      padding:11px 13px;border-radius:10px;
+      color:var(--sub);font-size:13px;
+      font-family:Inter,"PingFang SC",system-ui,sans-serif;
+      transition:background .2s,color .2s;
+    }
+    .nav a:hover,.nav a.active{
+      background:rgba(40,36,28,.05);color:var(--ink);
+    }
+    .nav a.active{box-shadow:inset 2px 0 var(--ink)}
+    .nav-num{
+      font-size:11px;font-variant-numeric:tabular-nums;
+      color:var(--muted);font-weight:600;
+      font-family:ui-monospace,Consolas,monospace;
+    }
+
+    .side-bottom{
+      margin-top:auto;padding:18px 12px 0;
+      border-top:1px solid var(--line);
+    }
+    .side-bottom p{
+      margin:0;color:var(--muted);font-size:11px;line-height:1.7;
+      font-family:Inter,"PingFang SC",system-ui,sans-serif;
+    }
+    .side-mini{
+      display:inline-flex;align-items:center;gap:7px;
+      padding:5px 9px;border-radius:7px;
+      background:rgba(74,107,82,.08);color:var(--ok);
+      font-size:10px;font-weight:700;margin-bottom:12px;
+      font-family:Inter,"PingFang SC",system-ui,sans-serif;
+    }
+    .side-mini i{
+      height:6px;width:6px;border-radius:50%;
+      background:currentColor;
+    }
+
+    main{min-width:0;padding:0 clamp(24px,5.5vw,92px) 90px}
+
+    .utility{
+      display:flex;justify-content:space-between;align-items:center;
+      padding-top:26px;gap:12px;
+    }
+    .eyebrow{
+      font-size:11px;letter-spacing:.2em;text-transform:uppercase;
+      font-weight:700;color:var(--muted);
+      font-family:Inter,"PingFang SC",system-ui,sans-serif;
+    }
+    .utility .right{display:flex;gap:8px;align-items:center}
+    .pill{
+      display:inline-flex;align-items:center;gap:7px;white-space:nowrap;
+      padding:7px 12px;border:1px solid var(--line-strong);border-radius:999px;
+      font-size:11px;color:var(--sub);background:rgba(255,255,255,.35);
+      font-family:Inter,"PingFang SC",system-ui,sans-serif;
+    }
+    .print-btn{cursor:pointer;transition:.2s;background:transparent}
+    .print-btn:hover{border-color:var(--gold-soft);color:var(--gold)}
+
+    .hero{
+      position:relative;overflow:hidden;
+      padding:72px 0 56px;border-bottom:1px solid var(--line);
+    }
+    /* distant mountain silhouette — ink wash, not neon rings */
+    .hero::after{
+      content:"";
+      position:absolute;right:-40px;bottom:-10px;
+      width:min(48vw,420px);height:180px;
+      background:
+        radial-gradient(ellipse 55% 70% at 30% 100%, rgba(60,56,48,.10), transparent 70%),
+        radial-gradient(ellipse 45% 65% at 62% 100%, rgba(80,74,64,.08), transparent 68%),
+        radial-gradient(ellipse 40% 55% at 88% 100%, rgba(50,46,40,.07), transparent 65%);
+      pointer-events:none;
+    }
+    .hero::before{
+      content:"";
+      position:absolute;top:18%;right:8%;
+      width:min(28vw,220px);height:min(28vw,220px);
+      background:url("assets/logo-muchuan.png") center/contain no-repeat;
+      opacity:.07;
+      pointer-events:none;
+      filter:grayscale(1);
+    }
+
+    .kicker{
+      display:inline-flex;align-items:center;gap:9px;
+      color:var(--gold);background:rgba(139,107,61,.07);
+      border:1px solid rgba(139,107,61,.18);
+      padding:7px 13px;border-radius:8px;
+      font-size:11px;letter-spacing:.14em;font-weight:700;
+      font-family:Inter,"PingFang SC",system-ui,sans-serif;
+    }
+    .kicker:before{
+      content:"";width:5px;height:5px;border-radius:100%;
+      background:var(--gold);
+    }
+
+    h1{
+      position:relative;z-index:1;
+      font-size:clamp(34px,5.2vw,64px);line-height:1.22;
+      letter-spacing:.04em;margin:24px 0 18px;font-weight:700;
+      max-width:860px;
+      font-family:"Songti SC","Noto Serif SC","STSong","PingFang SC",serif;
+    }
+    .gradient-text{
+      color:var(--ink-soft);
+      background:none;-webkit-text-fill-color:unset;
+      font-weight:600;
+    }
+    .hero-studio{
+      display:inline-flex;align-items:center;gap:10px;
+      margin:0 0 18px;color:var(--muted);font-size:13px;
+      letter-spacing:.12em;
+      font-family:Inter,"PingFang SC",system-ui,sans-serif;
+    }
+    .hero-studio img{
+      width:28px;height:28px;object-fit:contain;opacity:.85;
+    }
+
+    .hero p{
+      position:relative;z-index:1;color:var(--sub);
+      font-size:clamp(14px,1.45vw,17px);max-width:670px;
+      margin:0 0 28px;line-height:1.9;
+    }
+    .meta{display:flex;flex-wrap:wrap;gap:8px}
+    .meta span{
+      font-size:11px;border:1px solid var(--line-strong);border-radius:7px;
+      padding:6px 11px;color:var(--sub);background:rgba(255,255,255,.4);
+      font-family:Inter,"PingFang SC",system-ui,sans-serif;letter-spacing:.04em;
+    }
+
+    .overview{
+      display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+      gap:12px;margin:30px 0 0;
+    }
+    .overview a{
+      border:1px solid var(--line);
+      background:linear-gradient(160deg, rgba(255,255,255,.55), rgba(243,241,234,.7));
+      border-radius:14px;padding:18px 15px;min-height:118px;
+      transition:transform .2s,border-color .2s,box-shadow .2s;
+    }
+    .overview a:hover{
+      transform:translateY(-2px);
+      border-color:rgba(139,107,61,.35);
+      box-shadow:0 10px 28px rgba(40,36,28,.06);
+    }
+    .overview small{
+      display:block;color:var(--muted);font-weight:700;font-size:11px;
+      font-family:Inter,"PingFang SC",system-ui,sans-serif;letter-spacing:.06em;
+    }
+    .overview strong{
+      display:block;font-size:14px;line-height:1.55;margin-top:14px;color:var(--ink);
+    }
+    .overview .arrow{float:right;color:var(--gold);font-size:14px}
+
+    section.chapter{padding-top:80px;scroll-margin-top:32px}
+    .section-head{margin:0 0 30px}
+    .section-overline{
+      display:flex;align-items:center;gap:12px;
+      font-size:11px;letter-spacing:.16em;color:var(--gold);
+      font-weight:700;
+      font-family:Inter,"PingFang SC",system-ui,sans-serif;
+    }
+    .section-overline:after{
+      content:"";display:block;height:1px;flex:1;max-width:110px;
+      background:linear-gradient(90deg, rgba(139,107,61,.45), transparent);
+    }
+    h2{
+      font-size:clamp(24px,3.1vw,36px);line-height:1.36;
+      letter-spacing:.02em;margin:12px 0 12px;font-weight:700;
+      font-family:"Songti SC","Noto Serif SC","STSong","PingFang SC",serif;
+    }
+    .section-desc{font-size:14px;color:var(--sub);max-width:720px;margin:0;line-height:1.9}
+    h3{font-size:18px;margin:0 0 14px;letter-spacing:.01em;color:var(--ink)}
+    p{margin:0 0 14px}
+    strong{color:var(--ink)}
+
+    .notice{
+      position:relative;
+      border:1px solid rgba(139,107,61,.22);
+      border-radius:14px;
+      background:linear-gradient(120deg, rgba(139,107,61,.07), rgba(249,248,244,.6));
+      padding:20px 22px;margin:24px 0;color:var(--gold);
+    }
+    .notice b{display:block;font-size:13px;letter-spacing:.06em;margin-bottom:5px}
+    .notice p{margin:0;font-size:13px;color:#7A6A4E;line-height:1.85}
+    .disk-principle{
+      font-size:17px;letter-spacing:.04em;color:#6E5428;
+      font-weight:700;line-height:1.7;margin-bottom:8px;
+    }
+
+    .step{
+      display:grid;grid-template-columns:48px minmax(0,1fr);
+      gap:16px;margin:26px 0 0;
+    }
+    .step-marker{
+      width:40px;height:40px;display:grid;place-items:center;
+      border:1px solid var(--line-strong);border-radius:12px;
+      background:rgba(40,36,28,.04);color:var(--ink-soft);
+      font-size:13px;font-weight:700;
+      font-family:ui-monospace,Consolas,monospace;
+    }
+    .step-content{min-width:0;padding-top:4px;color:var(--sub);font-size:14px}
+    .step-content h3{color:var(--ink)}
+
+    .prompt{
+      background:#F4F2EB;border:1px solid var(--line-strong);
+      border-radius:12px;margin:16px 0 14px;overflow:hidden;
+    }
+    .prompt-head{
+      display:flex;align-items:center;justify-content:space-between;gap:10px;
+      background:rgba(40,36,28,.035);padding:10px 15px;
+      border-bottom:1px solid var(--line);
+    }
+    .prompt-head span{
+      font-size:11px;letter-spacing:.12em;font-weight:700;color:var(--muted);
+      font-family:Inter,"PingFang SC",system-ui,sans-serif;
+    }
+    .copy{
+      border:1px solid var(--line-strong);border-radius:8px;
+      padding:4px 11px;background:rgba(255,255,255,.5);
+      color:var(--ink-soft);font-size:11px;cursor:pointer;transition:.2s;
+      font-family:Inter,"PingFang SC",system-ui,sans-serif;
+    }
+    .copy:hover{background:rgba(139,107,61,.1);border-color:rgba(139,107,61,.35)}
+    .copy.copied{color:var(--ok);border-color:rgba(74,107,82,.4)}
+    .prompt pre{
+      white-space:pre-wrap;overflow-wrap:anywhere;
+      font:500 13px/1.9 "SFMono-Regular",Consolas,"Microsoft YaHei",monospace;
+      color:var(--ink-soft);margin:0;padding:16px 17px;
+    }
+
+    .path{
+      display:inline-flex;align-items:center;max-width:100%;flex-wrap:wrap;gap:6px;
+      padding:10px 14px;background:rgba(40,36,28,.04);
+      border:1px solid var(--line);border-radius:10px;
+      color:var(--ink-soft);font-weight:600;font-size:13px;margin:8px 0 14px;
+    }
+    .path span{color:var(--muted)}
+
+    .callout{
+      padding:16px 18px;margin:18px 0;
+      border-left:2px solid var(--gold);
+      background:rgba(139,107,61,.05);
+      border-radius:0 11px 11px 0;color:#6A6458;font-size:13px;
+    }
+    .callout strong{color:var(--gold)}
+
+    .bullet{padding-left:21px;margin:10px 0 0}
+    .bullet li{padding-left:4px;margin:7px 0}
+    .bullet li::marker{color:var(--gold)}
+
+    .feature-grid{
+      display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+      gap:12px;margin:18px 0;
+    }
+    .feature{
+      background:rgba(255,255,255,.45);border:1px solid var(--line);
+      border-radius:13px;padding:18px 18px 16px;
+    }
+    .feature .ico{
+      display:grid;place-items:center;font-size:14px;border-radius:9px;
+      width:30px;height:30px;background:rgba(40,36,28,.05);
+      color:var(--ink-soft);margin-bottom:11px;
+    }
+    .feature h4{font-size:14px;margin:0 0 6px}
+    .feature p{font-size:12px;color:var(--sub);margin:0;line-height:1.8}
+
+    .compare{
+      display:grid;grid-template-columns:1fr 1fr;gap:13px;margin:22px 0;
+    }
+    .compare .panel{
+      border:1px solid var(--line);background:rgba(255,255,255,.4);
+      padding:22px;border-radius:14px;
+    }
+    .compare small{
+      color:var(--gold);font-weight:700;letter-spacing:.14em;font-size:10px;
+      font-family:Inter,"PingFang SC",system-ui,sans-serif;
+    }
+    .compare h3{margin:10px 0;font-size:16px}
+    .compare p{font-size:13px;color:var(--sub);margin:0}
+
+    .choice{display:flex;align-items:center;gap:9px;margin-bottom:12px}
+    .choice-badge{
+      font-size:10px;border-radius:5px;padding:2px 7px;
+      background:rgba(74,107,82,.1);color:var(--ok);font-weight:700;
+    }
+
+    .checklist{display:grid;gap:9px;margin-top:24px}
+    .check{
+      display:flex;gap:12px;align-items:flex-start;
+      background:rgba(255,255,255,.4);border:1px solid var(--line);
+      padding:14px 16px;border-radius:11px;cursor:pointer;transition:.2s;
+    }
+    .check:hover{border-color:rgba(139,107,61,.35)}
+    .check input{
+      accent-color:var(--gold);appearance:none;position:relative;flex-shrink:0;
+      width:18px;height:18px;border:1px solid #A39E92;border-radius:5px;
+      background:#FFFEFA;margin:3px 0 0;cursor:pointer;
+    }
+    .check input:checked{background:var(--ink);border-color:var(--ink)}
+    .check input:checked::after{
+      content:"";position:absolute;width:9px;height:5px;
+      border-left:2px solid #F9F8F4;border-bottom:2px solid #F9F8F4;
+      transform:rotate(-45deg);top:4px;left:4px;
+    }
+    .check span{font-size:13px;color:var(--ink-soft)}
+    .check:has(input:checked) span{color:var(--muted);text-decoration:line-through}
+
+    .check-meta{
+      display:flex;align-items:center;justify-content:space-between;gap:15px;
+      font-size:12px;color:var(--sub);margin-top:15px;
+      font-family:Inter,"PingFang SC",system-ui,sans-serif;
+    }
+    .track{
+      height:6px;flex:1;border-radius:999px;background:var(--paper-deep);
+      overflow:hidden;max-width:320px;
+    }
+    .track-fill{
+      height:100%;width:0;
+      background:linear-gradient(90deg, #2C2A26, #8B6B3D);
+      border-radius:999px;transition:width .2s;
+    }
+
+    .recap{
+      display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+      gap:12px;margin-top:24px;
+    }
+    .recap div{
+      padding:18px;background:rgba(255,255,255,.4);
+      border:1px solid var(--line);border-radius:12px;
+    }
+    .recap b{font-size:13px}
+    .recap p{font-size:12px;color:var(--sub);margin:7px 0 0}
+
+    .final-banner{
+      background:linear-gradient(120deg, rgba(40,36,28,.05), rgba(139,107,61,.07));
+      border:1px solid var(--line-strong);border-radius:18px;
+      padding:28px;margin-top:26px;
+      position:relative;overflow:hidden;
+    }
+    .final-banner::after{
+      content:"";
+      position:absolute;right:12px;bottom:-8px;
+      width:120px;height:100px;
+      background:url("assets/logo-muchuan.png") center/contain no-repeat;
+      opacity:.08;pointer-events:none;
+    }
+    .final-banner strong{
+      display:block;font-size:clamp(16px,2.4vw,21px);
+      letter-spacing:.02em;position:relative;z-index:1;
+      font-family:"Songti SC","Noto Serif SC","STSong",serif;
+    }
+    .final-banner p{color:var(--sub);margin:11px 0 0;font-size:13px;position:relative;z-index:1}
+
+    footer{
+      border-top:1px solid var(--line);margin-top:80px;padding-top:24px;
+      display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap;
+      color:var(--muted);font-size:11px;
+      font-family:Inter,"PingFang SC",system-ui,sans-serif;
+    }
+    .footer-brand{
+      display:inline-flex;align-items:center;gap:8px;
+    }
+    .footer-brand img{width:22px;height:22px;object-fit:contain;opacity:.75}
+
+    .note{
+      font-size:12px;color:var(--sub);padding:16px 17px;
+      border:1px dashed rgba(40,36,28,.18);border-radius:11px;
+      background:rgba(255,255,255,.3);margin-top:26px;
+    }
+
+    .float-top{
+      position:fixed;bottom:24px;right:26px;width:40px;height:40px;
+      border:1px solid var(--line-strong);border-radius:12px;
+      background:rgba(249,248,244,.92);color:var(--ink);
+      cursor:pointer;backdrop-filter:blur(10px);font-size:17px;
+      opacity:0;transform:translateY(8px);pointer-events:none;
+      transition:opacity .25s,transform .25s;z-index:20;
+    }
+    .float-top.visible{opacity:1;transform:translateY(0);pointer-events:auto}
+    .float-top:hover{border-color:var(--gold-soft);color:var(--gold)}
+
+    .mobile-brand{display:none}
+
+    @media(max-width:1100px){
+      :root{--sidebar:220px}
+      .sidebar{padding:26px 12px}
+      .brand-logo{width:44px;height:44px}
+      .overview{grid-template-columns:repeat(2,minmax(0,1fr))}
+      .hero{padding-top:56px}
+    }
+    @media(max-width:760px){
+      .shell{display:block}
+      .sidebar{display:none}
+      main{padding:0 20px 60px}
+      .mobile-brand{
+        display:flex;align-items:center;gap:10px;
+        font-size:14px;font-weight:700;padding:18px 0 0;
+        letter-spacing:.2em;
+        font-family:"Songti SC","Noto Serif SC",serif;
+      }
+      .mobile-brand img{width:32px;height:32px;object-fit:contain}
+      .utility{padding-top:18px}
+      .utility .right .pill:first-child{display:none}
+      .hero{padding:42px 0 42px}
+      .hero::before{opacity:.05;right:0;top:10%}
+      .overview{gap:10px}
+      .overview a{padding:14px;min-height:100px}
+      .overview strong{font-size:12px;margin-top:12px}
+      section.chapter{padding-top:58px}
+      .step{grid-template-columns:36px minmax(0,1fr);gap:10px}
+      .step-marker{width:32px;height:32px;border-radius:9px;font-size:11px}
+      .feature-grid,.compare,.recap{grid-template-columns:1fr}
+      .prompt pre{font-size:12px}
+      .meta span{font-size:10px}
+      .float-top{bottom:14px;right:14px}
+    }
+
+    @media print{
+      :root{color-scheme:light;--ink:#1A1A18;--sub:#4A463E;--muted:#6B675E;--line:#E0DCD2}
+      body{background:white;color:#1A1A18;font-size:11pt}
+      body::before,.sidebar,.top-progress,.float-top,.print-btn,.hero::before,.hero::after,.final-banner::after{display:none!important}
+      .shell{display:block}
+      main{padding:0 6mm}
+      .utility{padding-top:0}
+      .hero{padding:22px 0}
+      .hero h1,.gradient-text{color:#1A1A18;-webkit-text-fill-color:#1A1A18}
+      .kicker,.pill,.meta span,.overview a,.feature,.compare .panel,.recap div,.check,.final-banner,.notice,.prompt,.callout,.note{
+        background:white!important;box-shadow:none;border-color:#D9D4C8;
+      }
+      .overview a,.feature,.compare .panel,.recap div,.check{break-inside:avoid}
+      .step,.prompt{break-inside:avoid}
+      section.chapter{padding-top:26px}
+      h2,h3{break-after:avoid}
+      .prompt pre{color:#2C2A26;white-space:pre-wrap}
+      .prompt-head{background:#F4F2EB}
+      .path{color:#2C2A26;background:#F4F2EB}
+      .notice,.notice p,.disk-principle{color:#6E5428}
+      .check span{color:#2C2A26}
+      footer{margin-top:36px}
+      .copy{display:none}
+    }
+    @media(prefers-reduced-motion:reduce){
+      *,*:before,*:after{scroll-behavior:auto!important;transition:none!important}
+    }
+  </style>
+</head>
+<body>
+<div class="top-progress" id="topProgress" aria-hidden="true"></div>
+<div class="shell">
+  <aside class="sidebar" aria-label="目录导航">
+    <div class="brand">
+      <img class="brand-logo" src="assets/logo-muchuan.png" alt="沐川" width="52" height="52">
+      <div class="brand-text">
+        <strong>沐川</strong>
+        <small>STUDIO · Harness</small>
+      </div>
+    </div>
+    <p class="nav-label">CONTENTS · 教程目录</p>
+    <nav class="nav" id="sidebarNav">
+      <a class="active" href="#overview"><span class="nav-num">00</span> 教程概览</a>
+      <a href="#migration"><span class="nav-num">01</span> 数据目录迁移</a>
+      <a href="#pet"><span class="nav-num">02</span> 桌面宠物插件</a>
+      <a href="#animation"><span class="nav-num">03</span> 启动动画配置</a>
+      <a href="#wallpaper"><span class="nav-num">04</span> 动态背景进阶</a>
+      <a href="#checklist"><span class="nav-num">05</span> 配置验证清单</a>
+      <a href="#summary"><span class="nav-num">06</span> 总结与建议</a>
+    </nav>
+    <div class="side-bottom">
+      <nav class="nav" style="margin-bottom:14px" aria-label="工作室导航">
+        <a href="index.html"><span class="nav-num">⌂</span> 返回工作室主页</a>
+        <a href="voice.html"><span class="nav-num">◇</span> 另一板块：语音音色</a>
+      </nav>
+      <span class="side-mini"><i></i> OFFLINE READY</span>
+      <p>沐川工作室出品<br>可阅读 · 可复制 · 可打印</p>
+    </div>
+  </aside>
+  <main>
+    <div class="mobile-brand">
+      <img src="assets/logo-muchuan.png" alt="" width="32" height="32">
+      沐川
+    </div>
+    <div class="utility">
+      <span class="eyebrow">沐川工作室 / 2026</span>
+      <div class="right">
+        <a class="pill" href="index.html">⌂ 工作室主页</a>
+        <a class="pill" href="voice.html">另一板块：语音音色</a>
+        <button class="pill print-btn" type="button" onclick="window.print()" aria-label="打印或另存为 PDF">⎙ &nbsp; 打印教程</button>
+      </div>
+    </div>
+    <header class="hero" id="overview">
+      <span class="kicker">THE COMPLETE CONFIGURATION GUIDE</span>
+      <div class="hero-studio">
+        <img src="assets/logo-muchuan.png" alt="">
+        沐川工作室 · 板块一 · DeepSeek Harness
+      </div>
+      <h1>DeepSeek Harness<br><span class="gradient-text">进阶配置指南</span></h1>
+      <p>从 DSH 数据目录迁移，到桌面宠物、沉浸式启动动画与工作界面动态背景。按步骤优化环境，让每一次打开 Harness 都更顺手。</p>
+      <div class="meta"><span>DATA MIGRATION</span><span>PLUGIN SETUP</span><span>PERSONALIZATION</span><span>STEP-BY-STEP</span></div>
+      <div class="overview" aria-label="快速导航">
+        <a href="#migration"><small>01 / FOUNDATION <span class="arrow">↗</span></small><strong>DSH 数据目录迁移</strong></a>
+        <a href="#pet"><small>02 / DESKTOP <span class="arrow">↗</span></small><strong>dsh-pet 桌宠安装</strong></a>
+        <a href="#animation"><small>03 / BOOT VISUAL <span class="arrow">↗</span></small><strong>启动动画与音效</strong></a>
+        <a href="#wallpaper"><small>04 / ADVANCED <span class="arrow">↗</span></small><strong>持续动态背景</strong></a>
+      </div>
+    </header>
+
+    <section class="chapter" id="migration">
+      <div class="section-head"><span class="section-overline">MODULE 01 · FOUNDATION</span><h2>先把工作环境搬到 D 盘</h2><p class="section-desc">优先确定 DSH 数据目录的实际存储位置。若位于 C 盘，建议使用 Harness 官方支持的迁移方式迁移至 D 盘，然后验证新目录是否正常生效。</p></div>
+      <div class="notice"><b>⚑ 核心原则</b><div class="disk-principle">优先使用 D 盘。优先使用 D 盘。优先使用 D 盘。</div><p>目录迁移的目标是优化存储规划，不意味着必须把所有系统文件或程序文件都移动到 D 盘。以程序支持的配置项为准。</p></div>
+      <div class="step"><div class="step-marker">01</div><div class="step-content"><h3>检查 DSH 数据目录位置</h3><p>打开 Harness 对话窗口，让它定位当前使用的数据目录及所在磁盘。</p>
+        <div class="prompt"><div class="prompt-head"><span>PROMPT 01 · 目录检查</span><button class="copy" type="button" data-copy="p1">复制提示词</button></div><pre id="p1">请检查整个 DSH 数据目录目前存储在哪个磁盘，并告诉我具体路径。</pre></div>
+        <p>若目录已在 D 盘，跳过迁移；若仍在 C 盘，继续下一步。</p></div></div>
+      <div class="step"><div class="step-marker">02</div><div class="step-content"><h3>按官方推荐方式执行迁移</h3><p>优先使用 Harness 提供的迁移机制，不建议直接通过资源管理器剪切整个数据目录。</p>
+        <div class="prompt"><div class="prompt-head"><span>PROMPT 02 · 数据迁移</span><button class="copy" type="button" data-copy="p2">复制提示词</button></div><pre id="p2">请使用官方推荐的方法，将整个 DSH 数据目录从 C 盘迁移至 D 盘，并指导我完成全部迁移流程。</pre></div>
+        <ul class="bullet"><li>迁移前备份关键数据与配置。</li><li>根据 Harness 指引完成操作；流程中可能需要重启一次 Harness。</li><li>不要随意删除旧目录，先完成验证再按提示清理。</li></ul></div></div>
+      <div class="step"><div class="step-marker">03</div><div class="step-content"><h3>重启后验证迁移结果</h3><p>确认 Harness 当前实际使用的是 D 盘目录，而不只是 D 盘存在一份副本。</p>
+        <div class="prompt"><div class="prompt-head"><span>PROMPT 03 · 迁移验证</span><button class="copy" type="button" data-copy="p3">复制提示词</button></div><pre id="p3">请检查整个 DSH 数据目录是否已成功迁移至 D 盘，并确认当前实际使用的数据路径是否正确，原有数据和配置是否可以正常加载。</pre></div>
+        <div class="callout"><strong>关键判断标准：</strong>新目录路径正确、原有配置可加载、Harness 正常运行。三项均符合后再进行插件安装。</div></div></div>
+    </section>
+
+    <section class="chapter" id="pet">
+      <div class="section-head"><span class="section-overline">MODULE 02 · DESKTOP COMPANION</span><h2>安装 dsh-pet 桌面宠物</h2><p class="section-desc">通过插件管理界面启用桌宠，为日常操作增加一点交互感，同时处理可能出现的重复显示问题。</p></div>
+      <div class="step"><div class="step-marker">01</div><div class="step-content"><h3>安装并启用插件</h3><div class="path">左侧功能区 <span>→</span> 插件 <span>→</span> 添加插件 <span>→</span> 搜索 dsh-pet</div><p>选择对应插件安装，安装成功后点击 <strong>「立即启用」</strong>。</p></div></div>
+      <div class="step"><div class="step-marker">02</div><div class="step-content"><h3>桌宠出现两个？调整显示位置</h3><p>首次启用后若出现重复显示，可尝试修改显示位置：</p><div class="path">设置 <span>→</span> 桌宠配置 <span>→</span> 宠物配置 <span>→</span> 显示位置</div><p>将显示位置设置为 <strong>「仅桌面」</strong>，随后点击 <strong>保存 → 刷新页面</strong>，检查是否恢复正常。</p></div></div>
+      <div class="step"><div class="step-marker">03</div><div class="step-content"><h3>探索更多个性化选项</h3><p>桌宠配置中还可能包含其他显示与交互设置。建议先完成基本显示位置配置，再根据需要逐项调整，避免一次修改过多设置导致难以排查。</p></div></div>
+    </section>
+
+    <section class="chapter" id="animation">
+      <div class="section-head"><span class="section-overline">MODULE 03 · BOOT EXPERIENCE</span><h2>打造个性化启动动画</h2><p class="section-desc">安装 <strong>dsh-plugin-startup-animation</strong>，在启动画面中加入自己喜欢的视频、音频和视觉素材。</p></div>
+      <div class="step"><div class="step-marker">01</div><div class="step-content"><h3>安装插件</h3><div class="path">插件 <span>→</span> 添加插件 <span>→</span> 搜索 dsh-plugin-startup-animation</div><p>完成安装后点击 <strong>「立即启用」</strong>。首次启用可能采用默认动画且没有声音，后续可自行配置。</p></div></div>
+      <div class="step"><div class="step-marker">02</div><div class="step-content"><h3>按需调整启动效果</h3><div class="path">设置 <span>→</span> 启动动画</div><div class="feature-grid">
+        <div class="feature"><div class="ico">▶</div><h4>视频播放模式</h4><p>选择「视频带声播放」，尝试启用视频和音频同步播放。</p></div>
+        <div class="feature"><div class="ico">♫</div><h4>开机音频</h4><p>开启「播放开机音频」，选择希望使用的音效素材。</p></div>
+        <div class="feature"><div class="ico">▣</div><h4>MP4 视频素材</h4><p>使用合适分辨率和码率的视频，兼顾启动效果与加载性能。</p></div>
+        <div class="feature"><div class="ico">✦</div><h4>壁纸与上传素材</h4><p>按插件实际支持的选项选择背景、壁纸或上传自定义素材。</p></div>
+      </div></div></div>
+      <div class="step"><div class="step-marker">03</div><div class="step-content"><h3>应用新配置</h3><p>完成设置后点击 <strong>「立即刷新」</strong>，检查启动画面和音效是否生效。若浏览器或系统限制自动播放音频，可能还需手动允许声音播放。</p></div></div>
+    </section>
+
+    <section class="chapter" id="wallpaper">
+      <div class="section-head"><span class="section-overline">MODULE 04 · ADVANCED CUSTOMIZATION</span><h2>进阶：持续动态背景</h2><p class="section-desc">将视频或图片设置为 Harness 工作界面的背景，与仅在进入应用时播放的启动动画有所不同。</p></div>
+      <div class="compare"><div class="panel"><small>BOOT ANIMATION</small><h3>启动动画</h3><p>主要在 Harness 启动或进入界面时播放，属于一次性的开场视觉效果。</p></div><div class="panel"><small>LIVE BACKGROUND</small><h3>持续动态背景</h3><p>在正常操作期间，仍将图片或视频持续展示为工作界面背景。</p></div></div>
+      <p style="font-size:14px;color:var(--sub)">根据本教程原始资料，插件作者已开发相关功能，但在所述阶段需通过 GitHub 获取对应版本，无法保证从 Harness 内置插件商店直接安装到包含此功能的版本。</p>
+      <div class="step"><div class="step-marker">A</div><div class="step-content"><div class="choice"><h3 style="margin:0">等待正式版本发布</h3><span class="choice-badge">推荐</span></div><p>对普通用户而言，优先使用作者正式发布的稳定版本。发布后可按实际界面尝试在 <strong>设置 → 开机动画 → 更新</strong> 中检查新版本。</p></div></div>
+      <div class="step"><div class="step-marker">B</div><div class="step-content"><h3>从 GitHub 获取 Master 分支</h3><p>如需提前体验开发功能，先确认官方仓库与对应分支的功能状态，再检查兼容性和备份现有配置。</p>
+        <div class="prompt"><div class="prompt-head"><span>PROMPT 04 · 开发版获取</span><button class="copy" type="button" data-copy="p4">复制提示词</button></div><pre id="p4">请帮我查找 dsh-plugin-startup-animation 插件的官方 GitHub 仓库，确认 Master 分支是否包含工作界面动态背景功能，并检查与当前 Harness 版本的兼容性。如果支持，请指导我下载并安装对应版本。安装前先备份现有插件配置。</pre></div>
+        <div class="callout"><strong>风险提示：</strong>Master 是持续开发的分支，不等同于稳定发行版。可能出现功能异常、配置兼容问题或界面变化。建议普通用户等待正式发布。</div></div></div>
+      <div class="note">版本说明：本教程保留了原始教学流程中的插件名称与界面路径，尚未对当前插件版本和 GitHub 发布状态进行实时核验。实际操作请以对应版本的官方说明及界面为准。</div>
+    </section>
+
+    <section class="chapter" id="checklist">
+      <div class="section-head"><span class="section-overline">MODULE 05 · VERIFICATION</span><h2>配置完成检查清单</h2><p class="section-desc">逐项确认关键设置是否生效。勾选状态只保存在当前打开的页面中，刷新后可能重置。</p></div>
+      <div class="checklist" id="checklistItems">
+        <label class="check"><input type="checkbox"><span>DSH 数据目录已迁移至 D 盘，且当前实际使用路径已确认。</span></label>
+        <label class="check"><input type="checkbox"><span>Harness 重启后能正常加载原有数据和配置。</span></label>
+        <label class="check"><input type="checkbox"><span>dsh-pet 插件安装成功并已启用。</span></label>
+        <label class="check"><input type="checkbox"><span>桌宠显示正常，没有不必要的重复显示。</span></label>
+        <label class="check"><input type="checkbox"><span>dsh-plugin-startup-animation 已安装并启用。</span></label>
+        <label class="check"><input type="checkbox"><span>启动视频、开机音效及其他配置能按预期生效。</span></label>
+        <label class="check"><input type="checkbox"><span>如果安装开发版，已提前备份并验证兼容性和运行效果。</span></label>
+      </div>
+      <div class="check-meta"><span id="checkCount" aria-live="polite">已完成 0 / 7 项</span><div class="track" aria-label="检查清单完成进度"><div class="track-fill" id="checkFill"></div></div></div>
+    </section>
+
+    <section class="chapter" id="summary">
+      <div class="section-head"><span class="section-overline">MODULE 06 · WRAP UP</span><h2>从稳定出发，再去个性化</h2><p class="section-desc">推荐按“存储环境 → 插件启用 → 个性化 → 版本验证”的顺序配置，既方便维护，也有利于定位问题。</p></div>
+      <div class="recap">
+        <div><b>01 / 存储规划</b><p>先检查路径，再通过受支持方式将数据目录迁至 D 盘。</p></div>
+        <div><b>02 / 桌面体验</b><p>安装 dsh-pet，设置合适的桌宠显示位置。</p></div>
+        <div><b>03 / 启动质感</b><p>利用启动动画插件配置视频、音频与视觉素材。</p></div>
+        <div><b>04 / 持续进阶</b><p>动态背景优先等待正式版，开发版先确认兼容性。</p></div>
+      </div>
+      <div class="final-banner"><strong>更好的使用体验，从一个清晰、可维护的工作环境开始。</strong><p>优先 D 盘 · 优先官方方式 · 重要操作先备份 · 插件功能以实际版本为准</p></div>
+    </section>
+    <footer>
+      <span class="footer-brand">
+        <img src="assets/logo-muchuan.png" alt="">
+        沐川工作室 · 板块一 · DeepSeek Harness 进阶配置指南
+      </span>
+      <span>教学用途 · 可离线阅读 · 可打印</span>
+    </footer>
+  </main>
+</div>
+<button id="backTop" class="float-top" type="button" aria-label="返回顶部" title="返回顶部">↑</button>
+<script>
+  (function(){
+    'use strict';
+    var progress = document.getElementById('topProgress');
+    var topButton = document.getElementById('backTop');
+    var links = Array.prototype.slice.call(document.querySelectorAll('#sidebarNav a'));
+    var sections = Array.prototype.slice.call(document.querySelectorAll('header[id], section[id]'));
+    var boxes = Array.prototype.slice.call(document.querySelectorAll('#checklistItems input[type="checkbox"]'));
+    var fill = document.getElementById('checkFill');
+    var count = document.getElementById('checkCount');
+    function update(){
+      var max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      var y = window.scrollY || document.documentElement.scrollTop;
+      progress.style.width = Math.min(100,Math.round(y / max * 100)) + '%';
+      topButton.classList.toggle('visible', y > 550);
+      var current = sections[0] ? sections[0].id : '';
+      sections.forEach(function(sec){if(sec.getBoundingClientRect().top <= 170){current=sec.id;}});
+      links.forEach(function(link){link.classList.toggle('active', link.getAttribute('href') === '#' + current);});
+    }
+    function updateChecks(){
+      var checked = boxes.filter(function(el){return el.checked;}).length;
+      count.textContent = '已完成 ' + checked + ' / ' + boxes.length + ' 项';
+      fill.style.width = Math.round(100 * checked / boxes.length) + '%';
+    }
+    function fallbackCopy(text){
+      var ta = document.createElement('textarea');ta.value=text;ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.left='-9999px';document.body.appendChild(ta);ta.select();
+      var ok=false;try{ok=document.execCommand('copy');}catch(e){}document.body.removeChild(ta);return ok;
+    }
+    document.querySelectorAll('button[data-copy]').forEach(function(btn){
+      btn.addEventListener('click',function(){
+        var target = document.getElementById(btn.getAttribute('data-copy'));
+        if(!target)return;
+        var str=target.textContent.trim();
+        var copied = function(ok){btn.textContent=ok?'✓ 已复制':'复制失败，请手动复制';btn.classList.toggle('copied',ok);setTimeout(function(){btn.textContent='复制提示词';btn.classList.remove('copied');},1800);};
+        if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(str).then(function(){copied(true);}).catch(function(){copied(fallbackCopy(str));});}
+        else copied(fallbackCopy(str));
+      });
+    });
+    boxes.forEach(function(box){box.addEventListener('change',updateChecks);});
+    topButton.addEventListener('click',function(){window.scrollTo({top:0,behavior:'smooth'});});
+    window.addEventListener('scroll',update,{passive:true});window.addEventListener('resize',update);
+    update();updateChecks();
+  })();
+</script>
+</body>
+</html>
